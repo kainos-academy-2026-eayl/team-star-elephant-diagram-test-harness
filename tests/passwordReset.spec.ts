@@ -5,11 +5,8 @@ import { ForgotPasswordPage, ResetPasswordPage } from '../pages/PasswordResetPag
 const SENT_MESSAGE = /If an account exists for that email, a reset link has been requested/;
 // Well-formed (64 hex characters) but never issued, so the backend must reject it.
 const UNKNOWN_TOKEN = 'a'.repeat(64);
-const NULL_ORIGIN_BUG =
-    'Known bug: /forgot-password and /reset-password send Referrer-Policy: no-referrer, so browsers post the form with Origin: null and the CSRF check rejects it with 403 "Invalid request origin"';
 
 test('customer can request a password reset link from the login page', async ({ page, customer }) => {
-    test.fail(true, NULL_ORIGIN_BUG);
     const loginPage = new LoginPage(page);
     await loginPage.goto();
     await loginPage.resetPasswordLink.click();
@@ -24,7 +21,6 @@ test('customer can request a password reset link from the login page', async ({ 
 });
 
 test('password reset request does not reveal whether an email is registered', async ({ page }) => {
-    test.fail(true, NULL_ORIGIN_BUG);
     const forgotPage = new ForgotPasswordPage(page);
     await forgotPage.goto();
     await forgotPage.requestReset('nobody-registered-this@example.com');
@@ -45,7 +41,6 @@ test('reset page without a valid token explains the link is invalid', async ({ p
 });
 
 test('reset is rejected when the new passwords do not match', async ({ page }) => {
-    test.fail(true, NULL_ORIGIN_BUG);
     const resetPage = new ResetPasswordPage(page);
     await resetPage.goto(UNKNOWN_TOKEN);
     await resetPage.reset('New-Passw0rd-1', 'New-Passw0rd-2');
@@ -54,7 +49,6 @@ test('reset is rejected when the new passwords do not match', async ({ page }) =
 });
 
 test('reset is rejected for a token that was never issued', async ({ page }) => {
-    test.fail(true, NULL_ORIGIN_BUG);
     const resetPage = new ResetPasswordPage(page);
     await resetPage.goto(UNKNOWN_TOKEN);
     await resetPage.reset('New-Passw0rd-1');
