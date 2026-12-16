@@ -72,10 +72,3 @@ Page objects live in `pages/` (one class per page) and the backend API client in
 
 The full password reset journey is not covered because the reset link is only
 written to the backend console.
-
-## Known bugs
-
-Tests that hit a known app bug are marked `test.fail(...)` with a reason
-describing the bug. They pass while the bug exists. Once the bug is fixed,
-the test fails with "Expected to fail, but passed"; remove its `test.fail` line
-then.
