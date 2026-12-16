@@ -7,7 +7,7 @@ test('registered user can sign in', async ({ page, customer }) => {
     await loginPage.goto();
     await loginPage.loginAs(customer.email, customer.password);
     await expect(page).toHaveURL(/\/products$/);
-    await expect(loginPage.message).toHaveText('Top Picks');
+    await expect(loginPage.message).toBeVisible();
 });
 
 test('registered user with a invalid password cannot sign in', async ({ page, customer }) => {

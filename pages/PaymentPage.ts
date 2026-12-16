@@ -57,7 +57,12 @@ export class PaymentPage {
         await this.page.getByLabel('Security code').fill(card.cvc);
     }
 
+    // Signed-in customers default to their saved address and must switch to enter a new one.
     async fillAddress(address: ShippingDetails) {
+        const useNewAddress = this.page.getByRole('button', { name: 'Use new address' });
+        if (await useNewAddress.isVisible()) {
+            await useNewAddress.click();
+        }
         await this.page.getByLabel('Full name').fill(address.fullName);
         await this.page.getByLabel('Street address').fill(address.addressLine1);
         if (address.addressLine2) {

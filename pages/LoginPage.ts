@@ -21,7 +21,8 @@ export class LoginPage {
         this.loginButton = page.getByRole('button', { name: 'Log in' });
         this.errorMessage = page.getByText('Invalid email or password');
         this.serviceMessage = page.getByText('The service is temporarily unavailable. Please try again.');
-        this.message = page.getByRole('heading', { name: 'Top Picks' });
+        // Shown on the product catalogue, where customers land after logging in.
+        this.message = page.getByRole('heading', { level: 1, name: 'Browse Products' });
         this.alert = page.getByRole('alert');
         this.statusMessage = page.getByRole('status');
         this.createAccountLink = page.getByRole('link', { name: 'Create one' });

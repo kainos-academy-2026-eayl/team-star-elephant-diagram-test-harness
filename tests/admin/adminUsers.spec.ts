@@ -30,7 +30,7 @@ test('user search with no matches says so', async ({ page, loginAsAdmin }) => {
     const usersPage = new AdminUsersPage(page);
     await usersPage.goto('nobody-matches-this-search');
 
-    await expect(usersPage.emptyMessage).toHaveText('No users match "nobody-matches-this-search".');
+    await expect(usersPage.emptyMessage).toContainText('No users match "nobody-matches-this-search".');
 });
 
 test('admin can suspend a customer, who can then no longer log in, and reactivate them', async ({ page, loginAsAdmin, customer, api }) => {

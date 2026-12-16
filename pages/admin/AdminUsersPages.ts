@@ -16,10 +16,10 @@ export class AdminUsersPage {
         this.heading = page.getByRole('heading', { name: 'User accounts' });
         this.searchInput = page.getByRole('searchbox', { name: 'Search users by name or email' });
         this.searchButton = page.getByRole('search').getByRole('button', { name: 'Search' });
-        this.rows = page.locator('table.admin-users-table tbody tr');
-        this.emptyMessage = page.locator('.admin-users-empty');
+        this.rows = page.getByRole('region', { name: 'User accounts' }).locator('tbody tr');
+        this.emptyMessage = page.locator('main .admin-empty--panel');
         this.pagination = page.getByRole('navigation', { name: 'User list pages' });
-        this.error = page.locator('main .error-message');
+        this.error = page.locator('main .admin-alert--error');
     }
 
     async goto(search?: string) {
@@ -56,8 +56,8 @@ export class AdminUserDetailsPage {
         this.nav = new AdminNav(page);
         this.heading = page.getByRole('heading', { level: 1 });
         this.backLink = page.getByRole('link', { name: /Back to users/ });
-        this.successMessage = page.locator('.success-message');
-        this.failureMessage = page.locator('main .error-message');
+        this.successMessage = page.locator('main .admin-alert--success');
+        this.failureMessage = page.locator('main .admin-alert--error');
         this.suspendButton = page.getByRole('button', { name: 'Suspend account' });
         this.reactivateButton = page.getByRole('button', { name: 'Reactivate account' });
         this.notFoundHeading = page.getByRole('heading', { name: 'User not found' });
@@ -68,6 +68,6 @@ export class AdminUserDetailsPage {
     async goto(userId: number | string) { return this.page.goto(`/admin/users/${userId}`); }
 
     detail(label: 'Name' | 'Email' | 'Registered' | 'Account status'): Locator {
-        return this.page.locator('.profile-row').filter({ has: this.page.locator('dt', { hasText: label }) }).locator('dd');
+        return this.page.locator('.admin-details__row').filter({ has: this.page.locator('dt', { hasText: label }) }).locator('dd');
     }
 }
