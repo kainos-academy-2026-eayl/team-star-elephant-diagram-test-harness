@@ -17,9 +17,9 @@ export class AdminBasketsPage {
         this.searchInput = page.getByRole('searchbox', { name: 'Search baskets' });
         this.searchButton = page.getByRole('search').getByRole('button', { name: 'Search' });
         this.rows = page.locator('table.admin-table tbody tr');
-        this.emptyMessage = page.locator('main p.order-empty');
+        this.emptyMessage = page.locator('main .admin-empty--panel');
         this.clearSearchLink = page.getByRole('link', { name: 'Clear search' });
-        this.error = page.locator('main .error-message');
+        this.error = page.locator('main .admin-alert--error');
     }
 
     async goto(search?: string) {
@@ -53,13 +53,13 @@ export class AdminBasketDetailsPage {
         this.heading = page.getByRole('heading', { level: 1 });
         this.backLink = page.getByRole('link', { name: /Return to basket list/ });
         this.notFoundHeading = page.getByRole('heading', { name: 'Basket not found' });
-        this.contentRows = page.locator('table.admin-table tbody tr');
+        this.contentRows = page.getByRole('region', { name: 'Basket contents' }).locator('tbody tr');
         this.emptyMessage = page.getByText('This basket is empty.');
     }
 
     async goto(basketId: number | string) { return this.page.goto(`/admin/baskets/${basketId}`); }
 
     detail(label: string): Locator {
-        return this.page.locator('.profile-row, .summary-row').filter({ has: this.page.locator('dt', { hasText: label }) }).locator('dd');
+        return this.page.locator('.admin-details__row, .admin-summary__row').filter({ has: this.page.locator('dt', { hasText: label }) }).locator('dd');
     }
 }

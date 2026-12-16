@@ -25,7 +25,7 @@ export class CheckoutPage {
         return this.items.filter({ has: this.page.getByRole('heading', { name: productName, exact: true }) });
     }
 
-    summaryValue(label: 'Items' | 'Subtotal' | 'Total'): Locator {
+    summaryValue(label: 'Items' | 'Subtotal' | 'Shipping' | 'Total'): Locator {
         return this.summary.locator('.summary-row').filter({ hasText: new RegExp(`^\\s*${label}`) }).locator('span').last();
     }
 }

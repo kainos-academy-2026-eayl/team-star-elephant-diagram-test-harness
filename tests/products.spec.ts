@@ -44,8 +44,10 @@ test('choosing a category shows only products in that category', async ({ page, 
     await catalogue.goto();
     await catalogue.chooseCategory(inStockProduct.category);
 
-    await expect(page).toHaveURL(/\/products\?category=/);
-    await expect(catalogue.activeCategory).toHaveText(inStockProduct.category);
+    await expect(page).toHaveURL(/\/products\?(.+&)?category=/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(inStockProduct.category);
+    await expect(catalogue.categoryFilter(inStockProduct.category)).toBeChecked();
+    await expect(catalogue.activeFilters).toHaveText([inStockProduct.category]);
     await expect(catalogue.productCards.first()).toBeVisible();
     for (const category of await page.locator('.product-card__category').allTextContents()) {
         expect(category).toBe(inStockProduct.category);

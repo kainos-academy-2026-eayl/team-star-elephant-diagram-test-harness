@@ -7,21 +7,19 @@ export class CataloguePage {
     readonly productCards: Locator;
     readonly productTitles: Locator;
     readonly noProductsMessage: Locator;
-    readonly menuButton: Locator;
-    readonly categoryLinks: Locator;
-    readonly activeCategory: Locator;
+    readonly applyFiltersButton: Locator;
+    readonly activeFilters: Locator;
     readonly basketLink: Locator;
 
     constructor(private readonly page: Page) {
-        this.heading = page.getByRole('heading', { name: 'Top Picks' });
+        this.heading = page.getByRole('heading', { level: 1, name: 'Browse Products' });
         this.searchInput = page.getByRole('searchbox', { name: 'Search products' });
         this.searchButton = page.getByRole('button', { name: 'Search' });
         this.productCards = page.locator('article.product-card');
         this.productTitles = page.locator('.product-card__title');
         this.noProductsMessage = page.getByText('No products found.');
-        this.menuButton = page.locator('label.menu-button');
-        this.categoryLinks = page.locator('.category-links a');
-        this.activeCategory = page.locator('.category-links a.active');
+        this.applyFiltersButton = page.getByRole('button', { name: 'Apply filters' });
+        this.activeFilters = page.getByRole('list', { name: 'Active filters' }).getByRole('link');
         this.basketLink = page.locator('a.navbar-basket');
     }
 
@@ -39,13 +37,16 @@ export class CataloguePage {
         return this.productCards.filter({ has: this.page.getByRole('link', { name, exact: true }) });
     }
 
-    // Category links sit in a dropdown that is collapsed on small screens.
+    // Each category checkbox is labelled with its name followed by its product count, e.g. "Clothing 12".
+    categoryFilter(name: string): Locator {
+        return this.page
+            .getByRole('group', { name: 'Categories' })
+            .getByRole('checkbox', { name: new RegExp(`^${escapeRegExp(name)} \\d+$`) });
+    }
+
     async chooseCategory(name: string) {
-        const link = this.categoryLinks.filter({ hasText: new RegExp(`^${escapeRegExp(name)}$`) });
-        if (!(await link.isVisible())) {
-            await this.menuButton.click();
-        }
-        await link.click();
+        await this.categoryFilter(name).check();
+        await this.applyFiltersButton.click();
     }
 
     async openProduct(name: string) {

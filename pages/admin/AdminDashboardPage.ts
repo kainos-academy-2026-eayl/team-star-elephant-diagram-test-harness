@@ -1,39 +1,33 @@
 import { type Locator, type Page } from '@playwright/test';
 
-// Shared admin header: brand, Dashboard/Users/Baskets links, staff name and log out, inside a collapsible dropdown.
+export type AdminSection = 'Dashboard' | 'Users' | 'Baskets' | 'Inventory';
+
+// Shared admin header: section tabs, the signed-in staff name and a menu dialog holding the log out button.
 export class AdminNav {
-    readonly menuButton: Locator;
-    readonly links: Locator;
+    readonly tabs: Locator;
     readonly staffName: Locator;
+    readonly menuButton: Locator;
+    readonly menu: Locator;
     readonly logoutButton: Locator;
-    readonly unavailableSections: Locator;
 
     constructor(private readonly page: Page) {
-        this.menuButton = page.locator('label.menu-button');
-        this.links = page.locator('.category-links a');
-        this.staffName = page.locator('.staff-name');
-        this.logoutButton = page.getByRole('button', { name: 'Log out' });
-        this.unavailableSections = page.locator('.category-links .unavailable-link');
+        this.tabs = page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link');
+        this.staffName = page.locator('.admin-staff-chip__name');
+        this.menuButton = page.getByRole('button', { name: 'Open admin menu' });
+        this.menu = page.getByRole('dialog', { name: 'Admin menu' });
+        this.logoutButton = this.menu.getByRole('button', { name: 'Log out' });
     }
 
-    // Located by text rather than role so the link is found even while the dropdown is collapsed.
-    link(name: 'Dashboard' | 'Users' | 'Baskets'): Locator {
-        return this.links.filter({ hasText: new RegExp(`^${name}$`) });
+    link(name: AdminSection): Locator {
+        return this.page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link', { name, exact: true });
     }
 
-    async open() {
-        if (!(await this.link('Dashboard').isVisible())) {
-            await this.menuButton.click();
-        }
-    }
-
-    async goTo(name: 'Dashboard' | 'Users' | 'Baskets') {
-        await this.open();
+    async goTo(name: AdminSection) {
         await this.link(name).click();
     }
 
     async logout() {
-        await this.open();
+        await this.menuButton.click();
         await this.logoutButton.click();
     }
 }
@@ -41,16 +35,20 @@ export class AdminNav {
 export class AdminDashboardPage {
     readonly nav: AdminNav;
     readonly heading: Locator;
+    readonly financeHeading: Locator;
+    readonly accessDeniedHeading: Locator;
     readonly error: Locator;
-    readonly quickActions: Locator;
+    readonly roleBadge: Locator;
     readonly statCards: Locator;
 
     constructor(private readonly page: Page) {
         this.nav = new AdminNav(page);
-        this.heading = page.getByRole('heading', { name: 'Admin dashboard' });
-        this.error = page.locator('main .error-message');
-        this.quickActions = page.getByRole('region', { name: 'Quick actions' }).locator('.action-button');
-        this.statCards = page.locator('.stat-card');
+        this.heading = page.getByRole('heading', { level: 1, name: 'Admin dashboard' });
+        this.financeHeading = page.getByRole('heading', { level: 1, name: 'Finance dashboard' });
+        this.accessDeniedHeading = page.getByRole('heading', { level: 1, name: 'Access denied' });
+        this.error = page.locator('main .admin-alert--error');
+        this.roleBadge = page.locator('.admin-role-badge');
+        this.statCards = page.locator('.admin-stat');
     }
 
     async goto() { return this.page.goto('/admin'); }
@@ -59,7 +57,7 @@ export class AdminDashboardPage {
         return this.statCards.filter({ has: this.page.getByRole('heading', { name: label, exact: true }) });
     }
 
-    section(name: 'Latest orders' | 'New registrations' | 'Recent stock changes'): Locator {
+    section(name: 'Latest orders' | 'New registrations' | 'Recent stock changes' | 'Low in stock'): Locator {
         return this.page.getByRole('heading', { name, exact: true });
     }
 }

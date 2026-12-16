@@ -31,8 +31,12 @@ test('order review lists the basket items and totals', async ({ loggedInPage: pa
     await expect(item).toContainText(`${formatGbp(product.price)} each`);
     await expect(item.locator('.checkout-item__subtotal')).toHaveText(formatGbp(product.price * 3));
     await expect(checkoutPage.summaryValue('Items')).toHaveText('3');
-    await expect(checkoutPage.summaryValue('Subtotal')).toHaveText(formatGbp(product.price * 3));
-    await expect(checkoutPage.summaryValue('Total')).toHaveText(formatGbp(product.price * 3));
+    const subtotal = product.price * 3;
+    // Mirrors calculateShippingFee in the frontend's checkoutService: £30 over £200, otherwise £20.
+    const shipping = subtotal > 200 ? 30 : 20;
+    await expect(checkoutPage.summaryValue('Subtotal')).toHaveText(formatGbp(subtotal));
+    await expect(checkoutPage.summaryValue('Shipping')).toHaveText(formatGbp(shipping));
+    await expect(checkoutPage.summaryValue('Total')).toHaveText(formatGbp(subtotal + shipping));
 });
 
 test('order review links on to payment or back to shopping', async ({ loggedInPage: page, api, customerToken, inStockProduct: product }) => {

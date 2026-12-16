@@ -1,59 +1,55 @@
 import type { AdminRole } from '../../fixtures/env';
 import { expect, test } from '../../fixtures/testFixtures';
-import { AdminDashboardPage } from '../../pages/admin/AdminDashboardPage';
+import { type AdminSection, AdminDashboardPage } from '../../pages/admin/AdminDashboardPage';
 import { AdminUserDetailsPage, AdminUsersPage } from '../../pages/admin/AdminUsersPages';
-import { LoginPage } from '../../pages/LoginPage';
 
-// Mirrors ROLE_PERMISSIONS in the backend's src/models/adminRoles.ts; every action is shown as "(Unavailable)" for now.
-const QUICK_ACTIONS: Record<AdminRole, string[]> = {
-    SuperAdmin: [
-        'Suspend or reactivate customers',
-        'Update order status',
-        'Add product',
-        'Update finance records',
-        'Manage admin accounts',
-        'Manage permissions',
-    ],
-    Admin: ['Suspend or reactivate customers', 'Update order status'],
-    InventoryManager: ['Add product'],
-    FinanceManager: ['Update finance records'],
-    CustomerService: [],
+// Mirrors ROLE_PERMISSIONS in the backend's src/models/adminRoles.ts. Finance managers get a separate,
+// read-only finance dashboard without section tabs.
+const ROLE_DASHBOARDS: Record<AdminRole, { heading: 'Admin dashboard' | 'Finance dashboard'; badge: string; sections: AdminSection[] }> = {
+    SuperAdmin: { heading: 'Admin dashboard', badge: 'Super Admin', sections: ['Dashboard', 'Users', 'Baskets', 'Inventory'] },
+    Admin: { heading: 'Admin dashboard', badge: 'Admin', sections: ['Dashboard', 'Users', 'Baskets', 'Inventory'] },
+    InventoryManager: { heading: 'Admin dashboard', badge: 'Inventory Manager', sections: ['Dashboard', 'Inventory'] },
+    FinanceManager: { heading: 'Finance dashboard', badge: 'Finance Manager', sections: [] },
+    CustomerService: { heading: 'Admin dashboard', badge: 'Customer Service', sections: ['Dashboard', 'Users', 'Baskets', 'Inventory'] },
 };
 
-for (const [role, actions] of Object.entries(QUICK_ACTIONS) as [AdminRole, string[]][]) {
-    test(`${role} dashboard only offers the quick actions their role allows`, async ({ page, loginAsAdmin }) => {
+for (const [role, { heading, badge, sections }] of Object.entries(ROLE_DASHBOARDS) as [AdminRole, (typeof ROLE_DASHBOARDS)[AdminRole]][]) {
+    test(`${role} dashboard only offers the sections their role allows`, async ({ page, loginAsAdmin }) => {
         await loginAsAdmin(role);
         const dashboard = new AdminDashboardPage(page);
 
-        await expect(dashboard.heading).toBeVisible();
-        await expect(dashboard.quickActions).toHaveText(actions.map((action) => `${action} (Unavailable)`));
+        await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+        await expect(dashboard.roleBadge).toHaveText(badge);
+        await expect(dashboard.nav.tabs).toHaveText(sections);
     });
 }
 
 test('roles without user access are refused the user list', async ({ page, loginAsAdmin }) => {
     await loginAsAdmin('InventoryManager');
-    await new AdminUsersPage(page).goto();
+    const response = await new AdminUsersPage(page).goto();
 
-    await expect(page).toHaveURL(/\/admin\/login\?reason=forbidden$/);
-    await expect(new LoginPage(page).alert).toHaveText('You need a staff account to access that page.');
+    expect(response?.status()).toBe(403);
+    await expect(new AdminDashboardPage(page).accessDeniedHeading).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('You do not have permission to view this page or perform this action.');
 });
 
 test('roles without basket access are refused the basket list', async ({ page, loginAsAdmin }) => {
-    test.fail(true, 'Known bug: /admin/baskets pages send cookies instead of an Authorization header, so signed-in admins get 401');
     await loginAsAdmin('FinanceManager');
     const response = await page.goto('/admin/baskets');
 
     expect(response?.status()).toBe(403);
+    await expect(new AdminDashboardPage(page).accessDeniedHeading).toBeVisible();
 });
 
-test('customer service can view users but cannot suspend them', async ({ page, loginAsAdmin, customer, api }) => {
+test('customer service can view users but is not offered suspend or reactivate', async ({ page, loginAsAdmin, customer }) => {
     await loginAsAdmin('CustomerService');
     const usersPage = new AdminUsersPage(page);
     await usersPage.goto(customer.email);
+    await expect(usersPage.row(customer.email).getByRole('button', { name: 'Suspend account' })).toHaveCount(0);
     await usersPage.viewDetails(customer.email);
 
-    await new AdminUserDetailsPage(page).suspendButton.click();
-
-    await expect(page).toHaveURL(/\/admin\/login\?reason=forbidden$/);
-    expect((await api.login(customer.email, customer.password)).status()).toBe(200);
+    const details = new AdminUserDetailsPage(page);
+    await expect(details.detail('Email')).toHaveText(customer.email);
+    await expect(details.suspendButton).toHaveCount(0);
+    await expect(details.reactivateButton).toHaveCount(0);
 });
