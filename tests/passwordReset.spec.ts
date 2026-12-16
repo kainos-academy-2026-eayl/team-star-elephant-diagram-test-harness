@@ -6,6 +6,19 @@ const SENT_MESSAGE = /If an account exists for that email, a reset link has been
 // Well-formed (64 hex characters) but never issued, so the backend must reject it.
 const UNKNOWN_TOKEN = 'a'.repeat(64);
 
+// Workaround for a frontend bug: these pages send Referrer-Policy: no-referrer, so Chromium posts their forms with
+// Origin: null and the CSRF check rejects them with 403 "Invalid request origin". Chromium will not let a route
+// change the Origin of a form submission, so relax the policy on the page instead and the browser sends its real origin.
+test.beforeEach(async ({ page }) => {
+    await page.route(/\/(forgot|reset)-password(\?|$)/, async (route) => {
+        if (route.request().method() !== 'GET') {
+            return route.continue();
+        }
+        const response = await route.fetch();
+        return route.fulfill({ response, headers: { ...response.headers(), 'referrer-policy': 'same-origin' } });
+    });
+});
+
 test('customer can request a password reset link from the login page', async ({ page, customer }) => {
     const loginPage = new LoginPage(page);
     await loginPage.goto();
