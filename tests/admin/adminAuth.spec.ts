@@ -1,5 +1,5 @@
 import { ADMIN_PASSWORD_MISSING, ADMIN_SSO_CONTROL_MISSING, env } from '../../fixtures/env';
-import { expect, test } from '../../fixtures/testFixtures';
+import { expect, setMockEntraProfile, test } from '../../fixtures/testFixtures';
 import { AdminDashboardPage } from '../../pages/admin/AdminDashboardPage';
 import { LoginPage } from '../../pages/LoginPage';
 
@@ -17,24 +17,20 @@ test('staff login rejects invalid credentials', async ({ page, api }) => {
 
         if (env.adminSsoControlUrl) {
             // MFA missing must be denied.
-            await fetch(`${env.adminSsoControlUrl}/__control/next`, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ oid: env.adminSsoOid('Admin'), acrs: [], amr: ['pwd'] }),
+            await setMockEntraProfile(page, {
+                oid: env.adminSsoOid('Admin'),
+                acrs: [],
+                amr: ['pwd'],
             });
             await loginPage.ssoButton.click();
             await expect(page).toHaveURL(/\/admin\/login\?reason=mfa_required$/);
             await expect(loginPage.alert).toContainText('Multi-factor authentication is required');
 
             // Unmapped Entra identity must be denied even with MFA.
-            await fetch(`${env.adminSsoControlUrl}/__control/next`, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    oid: '99999999-9999-4999-8999-999999999999',
-                    acrs: ['c1'],
-                    amr: ['pwd', 'mfa'],
-                }),
+            await setMockEntraProfile(page, {
+                oid: '99999999-9999-4999-8999-999999999999',
+                acrs: ['c1'],
+                amr: ['pwd', 'mfa'],
             });
             await loginPage.ssoButton.click();
             await expect(page).toHaveURL(/\/admin\/login\?reason=unmapped$/);
@@ -63,16 +59,11 @@ test('staff login returns to the admin page that was originally requested', asyn
     const loginPage = new LoginPage(page);
     if (await loginPage.isAdminSsoEnabled()) {
         test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
-        const ctrl = await fetch(`${env.adminSsoControlUrl}/__control/next`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-                oid: env.adminSsoOid('Admin'),
-                acrs: ['c1'],
-                amr: ['pwd', 'mfa'],
-            }),
+        await setMockEntraProfile(page, {
+            oid: env.adminSsoOid('Admin'),
+            acrs: ['c1'],
+            amr: ['pwd', 'mfa'],
         });
-        expect(ctrl.ok).toBe(true);
         await loginPage.ssoButton.click();
     } else {
         test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);

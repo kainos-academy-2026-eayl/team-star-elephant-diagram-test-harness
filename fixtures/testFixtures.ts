@@ -30,6 +30,26 @@ export const newCustomerDetails = (label = 'customer'): CustomerDetails => {
 export const formatGbp = (amount: number) =>
     new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount);
 
+export async function setMockEntraProfile(
+    page: Page,
+    profile: { oid: string; acrs?: string[]; amr?: string[] },
+): Promise<void> {
+    const ctrl = await fetch(`${env.adminSsoControlUrl}/__control/profiles`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(profile),
+    });
+    expect(ctrl.ok).toBe(true);
+    const { profileId } = (await ctrl.json()) as { profileId: string };
+    await page.context().addCookies([
+        {
+            name: 'mockEntraProfile',
+            value: profileId,
+            url: env.adminSsoControlUrl,
+        },
+    ]);
+}
+
 export async function loginThroughUi(page: Page, email: string, password: string) {
     const loginPage = new LoginPage(page);
     await loginPage.goto();
@@ -84,16 +104,11 @@ export const test = base.extend<Fixtures>({
             await loginPage.gotoAdmin();
             if (await loginPage.isAdminSsoEnabled()) {
                 test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
-                const ctrl = await fetch(`${env.adminSsoControlUrl}/__control/next`, {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({
-                        oid: env.adminSsoOid(role),
-                        acrs: ['c1'],
-                        amr: ['pwd', 'mfa'],
-                    }),
+                await setMockEntraProfile(targetPage, {
+                    oid: env.adminSsoOid(role),
+                    acrs: ['c1'],
+                    amr: ['pwd', 'mfa'],
                 });
-                expect(ctrl.ok).toBe(true);
                 await loginPage.ssoButton.click();
                 await expect(targetPage).toHaveURL(/\/admin$/);
                 return;

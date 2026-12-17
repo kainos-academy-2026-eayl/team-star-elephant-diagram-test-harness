@@ -65,7 +65,7 @@ export class BackendApi {
         frontendUrl: string,
         profile: { oid: string; acrs?: string[]; amr?: string[] },
     ): Promise<APIResponse> {
-        const ctrl = await fetch(`${controlUrl}/__control/next`, {
+        const ctrl = await fetch(`${controlUrl}/__control/profiles`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(profile),
@@ -73,6 +73,7 @@ export class BackendApi {
         if (!ctrl.ok) {
             throw new Error(`Mock Entra control failed with ${ctrl.status}`);
         }
+        const { profileId } = (await ctrl.json()) as { profileId: string };
         const startRes = await this.request.post('/admin/sso/start', {
             data: { redirectUri: `${frontendUrl}/admin/sso/callback` },
         });
@@ -83,7 +84,10 @@ export class BackendApi {
             authorizationUrl: string;
             stateToken: string;
         };
-        const authRes = await fetch(authorizationUrl, { redirect: 'manual' });
+        const authRes = await fetch(authorizationUrl, {
+            redirect: 'manual',
+            headers: { cookie: `mockEntraProfile=${profileId}` },
+        });
         const location = authRes.headers.get('location');
         if (!location) {
             throw new Error(`Mock Entra authorize returned ${authRes.status} without redirect location`);
