@@ -3,7 +3,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { BackendApi, type CustomerDetails, type ProductDetail, type ProductSummary } from '../api/backendApi';
 import { LoginAPI } from '../pages/loginApi';
 import { LoginPage } from '../pages/LoginPage';
-import { ADMIN_PASSWORD_MISSING, type AdminRole, env } from './env';
+import { ADMIN_PASSWORD_MISSING, ADMIN_SSO_CONTROL_MISSING, type AdminRole, env } from './env';
 
 type Fixtures = {
     loginApi: LoginAPI;
@@ -80,9 +80,25 @@ export const test = base.extend<Fixtures>({
 
     loginAsAdmin: async ({ page }, use) => {
         await use(async (role, targetPage = page) => {
-            test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
             const loginPage = new LoginPage(targetPage);
             await loginPage.gotoAdmin();
+            if (await loginPage.isAdminSsoEnabled()) {
+                test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
+                const ctrl = await fetch(`${env.adminSsoControlUrl}/__control/next`, {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({
+                        oid: env.adminSsoOid(role),
+                        acrs: ['c1'],
+                        amr: ['pwd', 'mfa'],
+                    }),
+                });
+                expect(ctrl.ok).toBe(true);
+                await loginPage.ssoButton.click();
+                await expect(targetPage).toHaveURL(/\/admin$/);
+                return;
+            }
+            test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
             await loginPage.loginAs(env.adminEmail(role), env.adminPassword);
             await expect(targetPage).toHaveURL(/\/admin$/);
         });
