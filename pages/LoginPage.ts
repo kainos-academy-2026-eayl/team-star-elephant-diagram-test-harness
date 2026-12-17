@@ -13,6 +13,7 @@ export class LoginPage {
     readonly createAccountLink: Locator;
     readonly resetPasswordLink: Locator;
     readonly staffLoginLink: Locator;
+    readonly ssoButton: Locator;
 
     constructor(private readonly page: Page) {
         this.heading = page.getByRole('heading', { level: 1 });
@@ -28,11 +29,16 @@ export class LoginPage {
         this.createAccountLink = page.getByRole('link', { name: 'Create one' });
         this.resetPasswordLink = page.getByRole('link', { name: 'Reset it' });
         this.staffLoginLink = page.getByRole('link', { name: 'Staff login' });
+        this.ssoButton = page.getByRole('button', { name: 'Sign in with Microsoft SSO' });
     }
 
     async goto() { await this.page.goto('/login'); }
 
     async gotoAdmin(query = '') { await this.page.goto(`/admin/login${query}`); }
+
+    async isAdminSsoEnabled(): Promise<boolean> {
+        return this.ssoButton.isVisible();
+    }
 
     async loginAs(name: string, password: string) {
         await this.username.click();

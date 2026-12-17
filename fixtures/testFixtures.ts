@@ -3,7 +3,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { BackendApi, type CustomerDetails, type ProductDetail, type ProductSummary } from '../api/backendApi';
 import { LoginAPI } from '../pages/loginApi';
 import { LoginPage } from '../pages/LoginPage';
-import { ADMIN_PASSWORD_MISSING, type AdminRole, env } from './env';
+import { ADMIN_PASSWORD_MISSING, ADMIN_SSO_CONTROL_MISSING, type AdminRole, env } from './env';
 
 type Fixtures = {
     loginApi: LoginAPI;
@@ -29,6 +29,26 @@ export const newCustomerDetails = (label = 'customer'): CustomerDetails => {
 
 export const formatGbp = (amount: number) =>
     new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount);
+
+export async function setMockEntraProfile(
+    page: Page,
+    profile: { oid: string; acrs?: string[]; amr?: string[] },
+): Promise<void> {
+    const ctrl = await fetch(`${env.adminSsoControlUrl}/__control/profiles`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(profile),
+    });
+    expect(ctrl.ok).toBe(true);
+    const { profileId } = (await ctrl.json()) as { profileId: string };
+    await page.context().addCookies([
+        {
+            name: 'mockEntraProfile',
+            value: profileId,
+            url: env.adminSsoControlUrl,
+        },
+    ]);
+}
 
 export async function loginThroughUi(page: Page, email: string, password: string) {
     const loginPage = new LoginPage(page);
@@ -80,9 +100,20 @@ export const test = base.extend<Fixtures>({
 
     loginAsAdmin: async ({ page }, use) => {
         await use(async (role, targetPage = page) => {
-            test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
             const loginPage = new LoginPage(targetPage);
             await loginPage.gotoAdmin();
+            if (await loginPage.isAdminSsoEnabled()) {
+                test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
+                await setMockEntraProfile(targetPage, {
+                    oid: env.adminSsoOid(role),
+                    acrs: ['c1'],
+                    amr: ['pwd', 'mfa'],
+                });
+                await loginPage.ssoButton.click();
+                await expect(targetPage).toHaveURL(/\/admin$/);
+                return;
+            }
+            test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
             await loginPage.loginAs(env.adminEmail(role), env.adminPassword);
             await expect(targetPage).toHaveURL(/\/admin$/);
         });

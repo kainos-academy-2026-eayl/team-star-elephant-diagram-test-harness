@@ -1,19 +1,43 @@
-import { ADMIN_PASSWORD_MISSING, type AdminRole, env } from '../../fixtures/env';
+import { ADMIN_PASSWORD_MISSING, ADMIN_SSO_CONTROL_MISSING, type AdminRole, env } from '../../fixtures/env';
 import { expect, test } from '../../fixtures/testFixtures';
 
 test.describe('admin API', () => {
-    test.beforeEach(() => {
+    const tokenFor = async (api: import('../../api/backendApi').BackendApi, role: AdminRole) => {
+        if (env.adminPassword) {
+            const legacy = await api.adminLogin(env.adminEmail(role), env.adminPassword);
+            if (legacy.status() === 200) {
+                return (await legacy.json()).accessToken as string;
+            }
+            if (legacy.status() === 403) {
+                test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
+                return api.adminSsoToken(env.adminSsoControlUrl, env.frontendUrl, env.adminSsoOid(role));
+            }
+        }
+        if (env.adminSsoControlUrl) {
+            return api.adminSsoToken(env.adminSsoControlUrl, env.frontendUrl, env.adminSsoOid(role));
+        }
+        test.skip(true, ADMIN_PASSWORD_MISSING);
+        return '';
+    };
+
+    test('admin authentication returns a token and the admin role', async ({ api }) => {
+        const legacy = await api.adminLogin(env.adminEmail('SuperAdmin'), env.adminPassword || 'disabled');
+        if (legacy.status() === 403) {
+            test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
+            const response = await api.adminSsoExchange(env.adminSsoControlUrl, env.frontendUrl, {
+                oid: env.adminSsoOid('SuperAdmin'),
+                acrs: ['c1'],
+                amr: ['pwd', 'mfa'],
+            });
+            expect(response.status()).toBe(200);
+            const body = await response.json();
+            expect(body).toMatchObject({ status: 'Success', expiresIn: 900, admin: { role: 'SuperAdmin' } });
+            expect(body.accessToken).toEqual(expect.any(String));
+            return;
+        }
         test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
-    });
-
-    const tokenFor = (api: import('../../api/backendApi').BackendApi, role: AdminRole) =>
-        api.adminToken(env.adminEmail(role), env.adminPassword);
-
-    test('POST /admin/login returns a token and the admin role', async ({ api }) => {
-        const response = await api.adminLogin(env.adminEmail('SuperAdmin'), env.adminPassword);
-
-        expect(response.status()).toBe(200);
-        const body = await response.json();
+        expect(legacy.status()).toBe(200);
+        const body = await legacy.json();
         expect(body).toMatchObject({ status: 'Success', expiresIn: 900, admin: { role: 'SuperAdmin' } });
         expect(body.accessToken).toEqual(expect.any(String));
     });
@@ -117,9 +141,13 @@ test.describe('admin API', () => {
     });
 });
 
-test('POST /admin/login rejects invalid credentials', async ({ api }) => {
+test('POST /admin/login rejects invalid credentials or local password login', async ({ api }) => {
     const response = await api.adminLogin('not-staff@example.com', 'WrongPassword!');
 
+    if (response.status() === 403) {
+        expect(await response.json()).toMatchObject({ code: 'local_admin_login_disabled' });
+        return;
+    }
     expect(response.status()).toBe(401);
     expect(await response.json()).toEqual({ error: 'Invalid email or password' });
 });

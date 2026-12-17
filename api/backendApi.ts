@@ -60,6 +60,59 @@ export class BackendApi {
         return this.tokenFrom(await this.adminLogin(email, password), 'admin');
     }
 
+    async adminSsoExchange(
+        controlUrl: string,
+        frontendUrl: string,
+        profile: { oid: string; acrs?: string[]; amr?: string[] },
+    ): Promise<APIResponse> {
+        const ctrl = await fetch(`${controlUrl}/__control/profiles`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(profile),
+        });
+        if (!ctrl.ok) {
+            throw new Error(`Mock Entra control failed with ${ctrl.status}`);
+        }
+        const { profileId } = (await ctrl.json()) as { profileId: string };
+        const startRes = await this.request.post('/admin/sso/start', {
+            data: { redirectUri: `${frontendUrl}/admin/sso/callback` },
+        });
+        if (!startRes.ok()) {
+            throw new Error(`POST /admin/sso/start failed with ${startRes.status()}: ${await startRes.text()}`);
+        }
+        const { authorizationUrl, stateToken } = (await startRes.json()) as {
+            authorizationUrl: string;
+            stateToken: string;
+        };
+        const authRes = await fetch(authorizationUrl, {
+            redirect: 'manual',
+            headers: { cookie: `mockEntraProfile=${profileId}` },
+        });
+        const location = authRes.headers.get('location');
+        if (!location) {
+            throw new Error(`Mock Entra authorize returned ${authRes.status} without redirect location`);
+        }
+        const callbackUrl = new URL(location);
+        const code = callbackUrl.searchParams.get('code') ?? '';
+        const state = callbackUrl.searchParams.get('state') ?? '';
+        return this.request.post('/admin/sso/exchange', {
+            data: { code, state, stateToken },
+        });
+    }
+
+    async adminSsoToken(
+        controlUrl: string,
+        frontendUrl: string,
+        oid: string,
+    ): Promise<string> {
+        const response = await this.adminSsoExchange(controlUrl, frontendUrl, {
+            oid,
+            acrs: ['c1'],
+            amr: ['pwd', 'mfa'],
+        });
+        return this.tokenFrom(response, 'admin SSO');
+    }
+
     products(): Promise<APIResponse> {
         return this.request.get('/products');
     }

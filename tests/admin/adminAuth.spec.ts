@@ -1,13 +1,43 @@
-import { ADMIN_PASSWORD_MISSING, env } from '../../fixtures/env';
-import { expect, test } from '../../fixtures/testFixtures';
+import { ADMIN_PASSWORD_MISSING, ADMIN_SSO_CONTROL_MISSING, env } from '../../fixtures/env';
+import { expect, setMockEntraProfile, test } from '../../fixtures/testFixtures';
 import { AdminDashboardPage } from '../../pages/admin/AdminDashboardPage';
 import { LoginPage } from '../../pages/LoginPage';
 
-test('staff login rejects invalid credentials', async ({ page }) => {
+test('staff login rejects invalid credentials', async ({ page, api }) => {
     const loginPage = new LoginPage(page);
     await loginPage.gotoAdmin();
     await expect(loginPage.heading).toHaveText('Admin log in');
     await expect(loginPage.staffLoginLink).toBeHidden();
+
+    if (await loginPage.isAdminSsoEnabled()) {
+        await expect(loginPage.username).toBeHidden();
+        await expect(loginPage.password).toBeHidden();
+        const localAttempt = await api.adminLogin('not-staff@example.com', 'WrongPassword!');
+        expect([401, 403]).toContain(localAttempt.status());
+
+        if (env.adminSsoControlUrl) {
+            // MFA missing must be denied.
+            await setMockEntraProfile(page, {
+                oid: env.adminSsoOid('Admin'),
+                acrs: [],
+                amr: ['pwd'],
+            });
+            await loginPage.ssoButton.click();
+            await expect(page).toHaveURL(/\/admin\/login\?reason=mfa_required$/);
+            await expect(loginPage.alert).toContainText('Multi-factor authentication is required');
+
+            // Unmapped Entra identity must be denied even with MFA.
+            await setMockEntraProfile(page, {
+                oid: '99999999-9999-4999-8999-999999999999',
+                acrs: ['c1'],
+                amr: ['pwd', 'mfa'],
+            });
+            await loginPage.ssoButton.click();
+            await expect(page).toHaveURL(/\/admin\/login\?reason=unmapped$/);
+            await expect(loginPage.alert).toContainText('not provisioned for staff access');
+        }
+        return;
+    }
 
     await loginPage.loginAs('not-staff@example.com', 'WrongPassword!');
 
@@ -23,12 +53,22 @@ test('signed-out visitor is sent to the staff login from the dashboard', async (
 });
 
 test('staff login returns to the admin page that was originally requested', async ({ page }) => {
-    test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
     await page.goto('/admin/users');
     await expect(page).toHaveURL(/\/admin\/login\?returnTo=%2Fadmin%2Fusers$/);
 
     const loginPage = new LoginPage(page);
-    await loginPage.loginAs(env.adminEmail('Admin'), env.adminPassword);
+    if (await loginPage.isAdminSsoEnabled()) {
+        test.skip(!env.adminSsoControlUrl, ADMIN_SSO_CONTROL_MISSING);
+        await setMockEntraProfile(page, {
+            oid: env.adminSsoOid('Admin'),
+            acrs: ['c1'],
+            amr: ['pwd', 'mfa'],
+        });
+        await loginPage.ssoButton.click();
+    } else {
+        test.skip(!env.adminPassword, ADMIN_PASSWORD_MISSING);
+        await loginPage.loginAs(env.adminEmail('Admin'), env.adminPassword);
+    }
 
     await expect(page).toHaveURL(/\/admin\/users$/);
     await expect(page.getByRole('heading', { name: 'User accounts' })).toBeVisible();
